@@ -4,10 +4,10 @@ on:
     branches: ['release/v1.2.2']
     paths: ['.github/workflows/windows-update-122.yml']
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: toetsvizier-release-1-2-2
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-2022
@@ -65,10 +65,13 @@ jobs:
           python -c "import sys, zipfile; from toetsanalyse.self_update import validate_update_package; p=sys.argv[1]; paths={x.as_posix().lower() for x in validate_update_package(p)}; assert {'toetsvizier.exe','toetsvizier-updater.exe'} <= paths; assert any(x.startswith('_internal/') for x in paths); assert any(x.startswith('ms-playwright/') for x in paths); assert not any(x.endswith(('.db','.sqlite','.sqlite3','.xlsx','.xlsm','.tviz')) for x in paths); z=zipfile.ZipFile(p); assert not z.testzip() " $zip
           $digest = (Get-FileHash $zip -Algorithm SHA256).Hash
           "$digest  ToetsVizier-update-$env:RELEASE_VERSION.zip" | Set-Content "releases/ToetsVizier-update-$env:RELEASE_VERSION.sha256" -Encoding ascii
-      - name: Publish verified Windows package on GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $tag = "v$env:RELEASE_VERSION"
-          gh release create $tag "releases/ToetsVizier-update-$env:RELEASE_VERSION.zip" "releases/ToetsVizier-update-$env:RELEASE_VERSION.sha256" --target "$env:GITHUB_SHA" --title "ToetsVizier $env:RELEASE_VERSION" --notes-file "packaging/release-$env:RELEASE_VERSION.md"
+      - name: Bewaar getest Windows-updatepakket
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ToetsVizier-update-1.2.2-Windows
+          path: |
+            releases/ToetsVizier-update-1.2.2.zip
+            releases/ToetsVizier-update-1.2.2.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
