@@ -1,23 +1,18 @@
 {
-  "release_notes": "ToetsVizier 1.2.1 verbetert psychometrie van gemeenschappelijke vragen, groepsverdelingen, meerkeuzeopmaak en matrijsvergelijkingen bij herkansingen.",
+  "release_notes": "Maak vanuit Excel een complete toets aan, met een overzicht en controle vóór het opslaan.",
   "download_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v{version}",
-  "installer_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v{version}/ToetsVizier-update-{version}.exe",
   "package_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v{version}/ToetsVizier-update-{version}.zip",
   "update_type": "package",
   "versions": [
     {
       "version": "{version}",
       "type": "patch",
-      "title": "Gemeenschappelijke psychometrie en leesbare analyses",
+      "title": "Toets importeren uit Excel",
       "changes": [
-        "Psychometrie van het gemeenschappelijke deel bij voldoende hoofdvragen, complete afnames en spreiding.",
-        "Alpha en SEM gebruiken alleen gemeenschappelijke punten; de scope staat ook in exports.",
-        "Groepsverdelingen blijven zichtbaar wanneer de interactieve grafiekrendering geen beeld oplevert; de heatmap blijft ongewijzigd.",
-        "Meerkeuzeanalyse toont lange versienamen en antwoordletters zonder overlap.",
-        "Matrijsvergelijking van de oorspronkelijke toets en gekoppelde herkansingen, met aparte kolommen per versie."
+        "Maak vanuit een Excel-bestand in formaatversie 1 een toets aan in je bestaande vakbestand.",
+        "Neem antwoordsleutels, vraagclassificaties en taxonomieën over. Lege indelingen blijven uit.",
+        "Controleer de import vooraf; bij een mislukte opslag blijven geen restgegevens achter."
       ]
     }
-  ],
-  "package_sha256": "E1CC55267191F4ACA9E17F5D4D8D57F2CEA036DB3D7DDB279419BB36F58D5120",
-  "installer_sha256": "E38A7C8ECC54FDF1929A5EF04ABD6AA5956C3D6CD243058DAD879166FDB4FB19"
+  ]
 }

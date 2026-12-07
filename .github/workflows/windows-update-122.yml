@@ -1,0 +1,74 @@
+name: ToetsVizier Windows-update 1.2.2
+on:
+  push:
+    branches: ['release/v1.2.2']
+    paths: ['.github/workflows/windows-update-122.yml']
+permissions:
+  contents: write
+concurrency:
+  group: toetsvizier-release-1-2-2
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RELEASE_VERSION: '1.2.2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          python -m pip install -r requirements.txt PyInstaller
+      - name: Test ToetsVizier
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -c "from toetsanalyse.version import APP_VERSION; import os; assert APP_VERSION == os.environ['RELEASE_VERSION']"
+          python packaging/pre_release_check.py --skip-tests
+          python -m unittest discover -s tests -p test_excel_test_import.py -v
+          python -m unittest discover -s tests -p test_database.py -v
+          python -m unittest discover -s tests -p test_self_update.py -v
+          python -m unittest discover -s tests -p test_standalone_updater.py -v
+      - name: Build Windows executable and Chromium runtime
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:RUNNER_TEMP 'toetsvizier-chromium'
+          python -m playwright install chromium
+          python -m PyInstaller --noconfirm ToetsVizier.spec
+          Copy-Item $env:PLAYWRIGHT_BROWSERS_PATH dist/ToetsVizier/ms-playwright -Recurse
+      - name: Smoke-test Windows build
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TOETSVIZIER_DATA_ROOT: ${{ runner.temp }}/toetsvizier-smoke
+        run: |
+          $p = Start-Process -FilePath 'dist/ToetsVizier/ToetsVizier.exe' -WorkingDirectory 'dist/ToetsVizier' -PassThru
+          try {
+            Start-Sleep -Seconds 15
+            if ($p.HasExited) { throw "ToetsVizier exited with code $($p.ExitCode)" }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id }
+          }
+      - name: Build and verify update package
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $zip = "releases/ToetsVizier-update-$env:RELEASE_VERSION.zip"
+          python packaging/build_update_package.py --version $env:RELEASE_VERSION --dist-dir dist/ToetsVizier
+          python -c "import sys, zipfile; from toetsanalyse.self_update import validate_update_package; p=sys.argv[1]; paths={x.as_posix().lower() for x in validate_update_package(p)}; assert {'toetsvizier.exe','toetsvizier-updater.exe'} <= paths; assert any(x.startswith('_internal/') for x in paths); assert any(x.startswith('ms-playwright/') for x in paths); assert not any(x.endswith(('.db','.sqlite','.sqlite3','.xlsx','.xlsm','.tviz')) for x in paths); z=zipfile.ZipFile(p); assert not z.testzip() " $zip
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash
+          "$digest  ToetsVizier-update-$env:RELEASE_VERSION.zip" | Set-Content "releases/ToetsVizier-update-$env:RELEASE_VERSION.sha256" -Encoding ascii
+      - name: Publish verified Windows package on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = "v$env:RELEASE_VERSION"
+          gh release create $tag "releases/ToetsVizier-update-$env:RELEASE_VERSION.zip" "releases/ToetsVizier-update-$env:RELEASE_VERSION.sha256" --target "$env:GITHUB_SHA" --title "ToetsVizier $env:RELEASE_VERSION" --notes-file "packaging/release-$env:RELEASE_VERSION.md"
