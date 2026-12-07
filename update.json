@@ -1,24 +1,33 @@
 {
-  "latest_version": "1.2.1",
-  "download_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.1",
-  "installer_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.1/ToetsVizier-update-1.2.1.exe",
-  "release_notes": "ToetsVizier 1.2.1 verbetert psychometrie van gemeenschappelijke vragen, groepsverdelingen, meerkeuzeopmaak en matrijsvergelijkingen bij herkansingen.",
-  "versions": [
-    {
-      "version": "1.2.1",
-      "type": "patch",
-      "title": "Gemeenschappelijke psychometrie en leesbare analyses",
-      "changes": [
-        "Psychometrie van het gemeenschappelijke deel bij voldoende hoofdvragen, complete afnames en spreiding.",
-        "Alpha en SEM gebruiken alleen gemeenschappelijke punten; de scope staat ook in exports.",
-        "Groepsverdelingen blijven zichtbaar wanneer de interactieve grafiekrendering geen beeld oplevert; de heatmap blijft ongewijzigd.",
-        "Meerkeuzeanalyse toont lange versienamen en antwoordletters zonder overlap.",
-        "Matrijsvergelijking van de oorspronkelijke toets en gekoppelde herkansingen, met aparte kolommen per versie."
-      ]
-    }
-  ],
-  "package_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.1/ToetsVizier-update-1.2.1.zip",
-  "update_type": "package",
-  "installer_sha256": "E38A7C8ECC54FDF1929A5EF04ABD6AA5956C3D6CD243058DAD879166FDB4FB19",
-  "package_sha256": "E1CC55267191F4ACA9E17F5D4D8D57F2CEA036DB3D7DDB279419BB36F58D5120"
+    "latest_version":  "1.2.2",
+    "download_url":  "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.2",
+    "release_notes":  "ToetsVizier 1.2.2 voegt het importeren van een nieuwe toets uit Excel toe, met controle van de gegevens vóór het opslaan.",
+    "versions":  [
+                     {
+                         "version":  "1.2.2",
+                         "type":  "patch",
+                         "title":  "Toets importeren uit Excel",
+                         "changes":  [
+                                         "Maak een nieuwe toets in een bestaand vakbestand vanuit een Excel-bestand in formaatversie 1.",
+                                         "Controleer toetsgegevens, vragen, punten en actieve indelingen vóór het opslaan.",
+                                         "Importeer antwoordsleutels en gekozen vraagclassificaties en taxonomieën.",
+                                         "Bij ongeldige invoer toont ToetsVizier het tabblad, de rij, de kolom en de reden."
+                                     ]
+                     },
+                     {
+                         "version":  "1.2.1",
+                         "type":  "patch",
+                         "title":  "Gemeenschappelijke psychometrie en leesbare analyses",
+                         "changes":  [
+                                         "Psychometrie van het gemeenschappelijke deel bij voldoende hoofdvragen, complete afnames en spreiding.",
+                                         "Alpha en SEM gebruiken alleen gemeenschappelijke punten; de scope staat ook in exports.",
+                                         "Groepsverdelingen blijven zichtbaar wanneer de interactieve grafiekrendering geen beeld oplevert; de heatmap blijft ongewijzigd.",
+                                         "Meerkeuzeanalyse toont lange versienamen en antwoordletters zonder overlap.",
+                                         "Matrijsvergelijking van de oorspronkelijke toets en gekoppelde herkansingen, met aparte kolommen per versie."
+                                     ]
+                     }
+                 ],
+    "package_url":  "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.2/ToetsVizier-update-1.2.2.zip",
+    "update_type":  "package",
+    "package_sha256":  "3d84d491c15330aca16860a10a82ff91ba189a06341d64195e5c443ca1459e8d"
 }
