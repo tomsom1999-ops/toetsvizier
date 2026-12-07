@@ -60,3 +60,24 @@ class StandaloneUpdaterTests(unittest.TestCase):
                 updater.apply_patch(package, root, folder / 'backup')
             self.assertEqual(b'old', (root / 'ToetsVizier.exe').read_bytes())
             self.assertFalse((root / 'new.js').exists())
+
+    def test_locked_executable_keeps_previous_runtime_intact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            root = folder / 'app'
+            runtime = root / '_internal/base_library.zip'
+            runtime.parent.mkdir(parents=True)
+            runtime.write_bytes(b'old runtime')
+            executable = root / 'ToetsVizier.exe'
+            executable.write_bytes(b'old app')
+            package = self.package(folder, {
+                '_internal/base_library.zip': b'new runtime',
+                'ToetsVizier.exe': b'new app',
+            })
+            with patch.object(updater.os, 'replace', side_effect=PermissionError('locked')) as replace:
+                with self.assertRaisesRegex(RuntimeError, 'vorige bestanden hersteld'):
+                    updater.apply_patch(package, root, folder / 'backup')
+            replace.assert_called_once()
+            self.assertEqual(executable, replace.call_args.args[1])
+            self.assertEqual(b'old app', executable.read_bytes())
+            self.assertEqual(b'old runtime', runtime.read_bytes())

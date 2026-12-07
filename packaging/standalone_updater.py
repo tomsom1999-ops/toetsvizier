@@ -64,35 +64,47 @@ def apply_patch(package, root, backup):
             raise ValueError('Deze patch past niet bij de geïnstalleerde programmaversie. Gebruik een passend updatepakket.')
     backup = Path(backup)
     backup.mkdir(parents=True, exist_ok=False)
-    existing = []
+    existing = set()
     for name in files:
         target = root / name
         if target.exists():
             saved = backup / name
             saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(target, saved)
-            existing.append(name)
+            existing.add(name)
+
+    # Replace the executable first. If Windows has it locked, the runtime
+    # stays intact. A failed atomic replacement never touches its target.
+    ordered_files = sorted(files, key=lambda name: name.casefold() != 'toetsvizier.exe')
     touched = []
-    try:
-        with zipfile.ZipFile(package) as archive:
-            for name in files:
-                target = root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                touched.append(name)
-                with archive.open(name) as source, target.open('wb') as destination:
-                    shutil.copyfileobj(source, destination)
-                if hashlib.sha256(target.read_bytes()).hexdigest().casefold() != manifest['sha256'][name].casefold():
-                    raise ValueError(f'Controle na kopiëren mislukt: {name}')
-    except Exception as error:
+    with tempfile.TemporaryDirectory(prefix='.toetsvizier-update-', dir=root) as directory:
+        staged = Path(directory) / 'replacement'
         try:
+            with zipfile.ZipFile(package) as archive:
+                for name in ordered_files:
+                    target = root / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(name) as source, staged.open('wb') as destination:
+                        shutil.copyfileobj(source, destination)
+                    if hashlib.sha256(staged.read_bytes()).hexdigest().casefold() != manifest['sha256'][name].casefold():
+                        raise ValueError(f'Controle na kopiëren mislukt: {name}')
+                    os.replace(staged, target)
+                    touched.append(name)
+        except Exception as error:
+            failed = []
             for name in reversed(touched):
-                if name in existing:
-                    shutil.copy2(backup / name, root / name)
-                else:
-                    (root / name).unlink(missing_ok=True)
-        except Exception as restore_error:
-            raise RuntimeError(f'Update en herstel mislukt. Back-up: {backup}. {restore_error}') from error
-        raise RuntimeError(f'Update mislukt; vorige bestanden hersteld. {error}') from error
+                target = root / name
+                try:
+                    if name in existing:
+                        shutil.copy2(backup / name, staged)
+                        os.replace(staged, target)
+                    else:
+                        target.unlink(missing_ok=True)
+                except OSError:
+                    failed.append(name)
+            if failed:
+                raise RuntimeError(f'Update en herstel mislukt. Back-up: {backup}. Bestanden: {", ".join(failed)}') from error
+            raise RuntimeError(f'Update mislukt; vorige bestanden hersteld. {error}') from error
     return manifest
 
 
@@ -162,7 +174,10 @@ def main():
         backup = Path(os.environ.get('LOCALAPPDATA', tempfile.gettempdir())) / 'ToetsVizier' / 'backups' / 'updates' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         apply_patch(package, root, backup)
         if messagebox.askyesno('Update voltooid', f"ToetsVizier {manifest['version']} is bijgewerkt.\nBack-up: {backup}\n\nToetsVizier starten?"):
-            subprocess.Popen([str(root / 'ToetsVizier.exe')], cwd=root)
+            subprocess.Popen(
+                [str(root / 'ToetsVizier.exe')], cwd=root,
+                env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'},
+            )
     except Exception as error:
         messagebox.showerror('Update niet voltooid', str(error))
     finally:
