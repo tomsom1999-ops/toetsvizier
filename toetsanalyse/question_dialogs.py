@@ -52,6 +52,7 @@ class QuestionDialog(FormDialog):
         super().__init__("Vraag bewerken" if question or subquestion_questions else "Vraag toevoegen", parent)
         if question is not None and not isinstance(question, dict):
             question = dict(question)
+        self.allow_blank_taxonomy = question is not None and question.get("import_order") is not None
         self.properties = list(properties)
         self.taxonomies = list(taxonomies)
         self.subquestion_questions = [dict(row) for row in (subquestion_questions or [])]
@@ -192,7 +193,7 @@ class QuestionDialog(FormDialog):
             super().accept()
             return
         for widget in self.taxonomy_widgets.values():
-            if widget.currentData() is None:
+            if widget.currentData() is None and not self.allow_blank_taxonomy:
                 QMessageBox.warning(
                     self, "Taxonomiekeuze ontbreekt", "Kies binnen iedere taxonomie een waarde voor deze vraag."
                 )
@@ -504,7 +505,7 @@ class QuestionDialog(FormDialog):
             taxonomy_values = {}
             for taxonomy in self.taxonomies:
                 value = row["taxonomies"][taxonomy["id"]].currentData()
-                if validate and value is None:
+                if validate and value is None and not self.allow_blank_taxonomy:
                     QMessageBox.warning(
                         self,
                         "Taxonomiekeuze ontbreekt",

@@ -1156,7 +1156,7 @@ class TestDialog(FormDialog):
         self.form.addRow("Weging", self.weight)
         self.form.addRow("Klassen/groepen *", self.classes)
         self.form.addRow("Extra leerlingen", self.extra_students)
-        self.form.addRow("Taxonomieën *", self.taxonomies)
+        self.form.addRow("Taxonomieën", self.taxonomies)
         self.form.addRow("Velden toevoegen aan vragen", self.properties)
         for property_id, options in self.property_option_lists.items():
             label = QLabel(f"Opties voor {self.property_names[property_id]}")
@@ -1165,12 +1165,14 @@ class TestDialog(FormDialog):
         self.properties.itemChanged.connect(self.update_property_option_sections)
         if test:
             self.name.setText(test["name"])
-            self.period.setCurrentText(test["period"])
+            for combo, value in ((self.period, test["period"]), (self.level, test["level"] or "")):
+                if combo.findText(value) == -1:
+                    combo.addItem(value)
+                combo.setCurrentText(value)
             self.test_type.setCurrentText(test["test_type"])
             original_index = self.original_test.findData(test["original_test_id"])
             if original_index >= 0:
                 self.original_test.setCurrentIndex(original_index)
-            self.level.setCurrentText(test["level"] or "")
             self.grade.setCurrentText(test["grade_year"] or "")
             if test["test_date"]:
                 self.test_date.setDate(QDate.fromString(test["test_date"], "yyyy-MM-dd"))
@@ -1225,9 +1227,6 @@ class TestDialog(FormDialog):
             return
         if not self.checked_class_ids():
             QMessageBox.warning(self, "Groep ontbreekt", "Vink minimaal een klas of groep aan voor deze toets.")
-            return
-        if not self.checked_taxonomy_ids():
-            QMessageBox.warning(self, "Taxonomie ontbreekt", "Selecteer minimaal een taxonomie voor deze toets.")
             return
         checked_property_ids = set(self.checked_property_ids())
         for property_id, options in self.property_option_lists.items():
@@ -2237,6 +2236,13 @@ class TestsPage(Page):
             135,
         )
         add.clicked.connect(self.add_test)
+        import_excel = compact_action_button(
+            set_button_role(QPushButton("Toets importeren uit Excel"), "secondary"),
+            "Maak een toets met vragen en indelingen vanuit een Excel-importbestand.",
+            205,
+        )
+        import_excel.clicked.connect(self.import_excel_test)
+        self.import_excel_button = import_excel
         edit = compact_action_button(
             set_button_role(QPushButton("Bewerken"), "secondary"),
             "Bewerk de geselecteerde toets.",
@@ -2335,6 +2341,7 @@ class TestsPage(Page):
         action_layout.addWidget(add, 0, 1, row_alignment)
         action_layout.addWidget(edit, 0, 2, row_alignment)
         action_layout.addWidget(delete, 0, 3, row_alignment)
+        action_layout.addWidget(import_excel, 0, 4, row_alignment)
         action_layout.addWidget(continue_label, 1, 0, row_alignment)
         action_layout.addWidget(to_questions, 1, 1, row_alignment)
         action_layout.addWidget(to_results, 1, 2, row_alignment)
@@ -2367,6 +2374,12 @@ class TestsPage(Page):
                     "tip": "De periode bevat ook Toetsweek 1, 2 en 3.",
                 },
                 {
+                    "title": "Toets importeren uit Excel",
+                    "text": "Importeer een Excel-bestand in formaatversie 1 in het geopende vakbestand en schooljaar.",
+                    "action": "Kies 'Toets importeren uit Excel', controleer het overzicht en bevestig.",
+                    "tip": "Lege indelingskolommen worden niet geactiveerd. Koppel groepen achteraf via Bewerken.",
+                },
+                {
                     "title": "Toetsen terugvinden met filters",
                     "text": "Bovenaan kunt u zoeken of filteren op periode, toetssoort, niveau, jaarlaag en gewone toets/herkansing.",
                     "action": "Gebruik de filters wanneer de toetslijst lang wordt. Met 'Filters wissen' ziet u weer alles.",
@@ -2381,7 +2394,7 @@ class TestsPage(Page):
                 {
                     "title": "Taxonomieën en extra velden kiezen",
                     "text": "Een taxonomie is een indeling van vragen, bijvoorbeeld RTTI. Extra velden zijn bijvoorbeeld vraagtype of hoofdstuk.",
-                    "action": "Kies minimaal één taxonomie en vink alleen extra velden aan die u bij de vragen wilt invullen.",
+                    "action": "Kies de taxonomieën en extra velden die u bij de vragen wilt gebruiken. Beide zijn optioneel.",
                     "tip": "Bij een keuzelijst verschijnen de mogelijke opties pas nadat u die classificatie aanvinkt.",
                 },
                 {
@@ -2492,6 +2505,7 @@ class TestsPage(Page):
         self.refresh()
 
     def refresh(self) -> None:
+        self.import_excel_button.setEnabled(self.year_id is not None)
         self.reload_filter_options()
         where_clauses = ["t.school_year_id=?"]
         parameters: list[object] = [self.year_id]
@@ -2549,6 +2563,81 @@ class TestsPage(Page):
             ):
                 self.table.setItem(row_number, column, item(value))
 
+    def import_excel_test(self) -> None:
+        from .excel_test_import import (
+            DuplicateImportTitle, TestImportError, read_excel_test, save_excel_test,
+            title_exists, validate_target,
+        )
+
+        if self.year_id is None:
+            QMessageBox.information(self, "Geen schooljaar", "Selecteer eerst een schooljaar.")
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Toets importeren uit Excel", "", "Excel-bestand (*.xlsx)")
+        if not path:
+            return
+
+        def show_error(error):
+            dialog = QMessageBox(QMessageBox.Icon.Warning, "Toets niet geïmporteerd", str(error),
+                                 QMessageBox.StandardButton.Ok, self)
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.exec()
+
+        try:
+            plan = read_excel_test(path)
+            validate_target(self.database, self.year_id, plan)
+        except TestImportError as error:
+            show_error(error)
+            return
+        title = plan.title
+        school_year = self.database.scalar("SELECT name FROM school_years WHERE id=?", (self.year_id,))
+        properties = ", ".join(item.name for item in plan.properties.values()) or "geen"
+        taxonomies = ", ".join(item.name for item in plan.taxonomies.values()) or "geen"
+        while True:
+            if title_exists(self.database, self.year_id, plan, title):
+                title, accepted = QInputDialog.getText(
+                    self, "Toetstitel bestaat al",
+                    "Er staat al een toets met deze titel in dit schooljaar, niveau, leerjaar en deze periode. "
+                    "Kies een andere titel of annuleer.",
+                    text=title,
+                )
+                if not accepted:
+                    return
+                title = title.strip()
+                if not title:
+                    return
+                continue
+            summary = (
+                f"Toets: {title}\nVak: {plan.subject}\nSchooljaar: {school_year}\n"
+                f"Niveau en leerjaar: {plan.level} {plan.grade}\nPeriode: {plan.period}\n"
+                f"Vragen: {len(plan.questions)}\nTotale maximumscore: {plan.total_points}\n"
+                f"Vraagclassificaties: {properties}\nTaxonomieën: {taxonomies}"
+            )
+            if plan.warnings:
+                summary += "\n\n" + "\n".join(plan.warnings)
+            dialog = QMessageBox(QMessageBox.Icon.Question, "Excel-import controleren", summary,
+                                 QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel, self)
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.button(QMessageBox.StandardButton.Ok).setText("Importeren")
+            dialog.button(QMessageBox.StandardButton.Cancel).setText("Annuleren")
+            dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
+            if dialog.exec() != QMessageBox.StandardButton.Ok:
+                return
+            try:
+                test_id = save_excel_test(self.database, self.year_id, plan, title=title)
+            except DuplicateImportTitle:
+                # A second window may have saved after the preview.
+                continue
+            except (TestImportError, sqlite3.Error) as error:
+                show_error(error)
+                return
+            self.changed.emit()
+            self.clear_filters()
+            for row in range(self.table.rowCount()):
+                if self.table.item(row, 0).data(Qt.ItemDataRole.UserRole) == test_id:
+                    self.table.selectRow(row)
+                    break
+            return
+
     def add_test(self) -> None:
         classes = self.database.rows("SELECT id, name FROM classes WHERE school_year_id=? ORDER BY name", (self.year_id,))
         students = [
@@ -2573,24 +2662,13 @@ class TestsPage(Page):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         minutes = dialog.minutes.value() or None
-        cursor = self.database.connection.execute(
-            "INSERT INTO tests(school_year_id, name, period, test_type, level, grade_year, test_date, "
-            "available_time_minutes, weight, is_resit, original_test_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                self.year_id,
-                dialog.name.text().strip(),
-                dialog.period.currentText(),
-                dialog.test_type.currentText(),
-                dialog.level.currentText(),
-                dialog.grade.currentText(),
-                dialog.test_date.date().toString("yyyy-MM-dd"),
-                minutes,
-                dialog.weight.value(),
-                int(dialog.test_type.currentText() == "Herkansing"),
-                dialog.original_test.currentData() if dialog.test_type.currentText() == "Herkansing" else None,
-            ),
+        test_id = self.database.insert_test(
+            self.year_id, dialog.name.text().strip(), dialog.period.currentText(),
+            dialog.test_type.currentText(), dialog.level.currentText(), dialog.grade.currentText(),
+            dialog.test_date.date().toString("yyyy-MM-dd"), minutes, dialog.weight.value(),
+            int(dialog.test_type.currentText() == "Herkansing"),
+            dialog.original_test.currentData() if dialog.test_type.currentText() == "Herkansing" else None,
         )
-        test_id = cursor.lastrowid
         if dialog.use_versions.isChecked():
             from .test_versions import create_versions
             create_versions(self.database, test_id, dialog.version_names.text().split(","))

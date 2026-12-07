@@ -32,13 +32,15 @@ def _safe_key(prefix: str, value: str) -> str:
     return f"{prefix}_{cleaned or 'veld'}"
 
 
-def _question_order(row: dict[str, Any]) -> tuple[int, str, str, int]:
+def _question_order(row: dict[str, Any]) -> tuple[bool, int, int, str, str, int]:
     number = str(row.get("question_number") or "")
     try:
         numeric = int(number)
     except ValueError:
         numeric = 10_000
-    return (numeric, number, str(row.get("subquestion") or ""), int(row.get("id") or 0))
+    imported = row.get("import_order")
+    return (imported is None, imported or 0, numeric, number,
+            str(row.get("subquestion") or ""), int(row.get("id") or 0))
 
 
 def development_filter_options(database: SubjectDatabase) -> dict[str, list[dict[str, object]]]:
@@ -118,7 +120,7 @@ def _questions_for_test(database: SubjectDatabase, test_id: int) -> list[dict[st
         dict(row)
         for row in database.rows(
             "SELECT id, question_number, subquestion, question_number || COALESCE(subquestion, '') AS label, "
-            "maximum_score, short_description FROM matrix_questions WHERE test_id=?",
+            "maximum_score, short_description, import_order FROM matrix_questions WHERE test_id=?",
             (test_id,),
         )
     ]

@@ -106,6 +106,40 @@ Een leerling met scores kan pas van versie wisselen nadat die scores zijn gewist
 Vragen toevoegen aan of verwijderen uit een versie met scores is geblokkeerd;
 titels, omschrijvingen en nummering blijven aanpasbaar.
 
+### Een toets importeren uit Excel
+
+Open in **Uitgebreid** het juiste vakbestand. Kies het schooljaar en ga naar
+**Toetsen → Toets importeren uit Excel**. Selecteer een `.xlsx` in formaatversie 1.
+Controleer de titel, het aantal vragen, de totale maximumscore en de te activeren
+vraagclassificaties en taxonomieën. Klik op **Importeren** om de toets op te slaan.
+Pas de naam aan of annuleer als dezelfde titel al voorkomt in dit schooljaar,
+niveau, leerjaar en deze periode. Een afwijkend vak in Excel blokkeert de import.
+
+| Tabblad | Inhoud |
+| --- | --- |
+| Toets | Eén rij met `formaatversie`, `titel`, `vak`, `niveau`, `leerjaar` en `periode`. `TW1` t/m `TW3` worden opgeslagen als `Toetsweek 1` t/m `Toetsweek 3`. |
+| Vragen | Eén rij per vraag in de gewenste volgorde. Gebruik `vraagnummer`, `opgave_nummer`, `opgave_titel`, `onderwerp`, `vraagtype`, `max_punten` en `antwoordsleutel`. Geef bij `meerkeuze` één letter A–Z en laat de sleutel leeg bij `open`. Gebruik gehele maximumscores van 1 t/m 1000. |
+| Vraagclassificaties | Voeg per indeling een kolom aan Vragen toe met exact dezelfde naam als de `classificatie_id`. `naam` is de zichtbare naam. Keuzeopties worden gesorteerd op `volgnummer`; rijen met een ingevuld niveau of leerjaar moeten bij de toets passen. |
+| Taxonomieën | Voeg per taxonomie een kolom aan Vragen toe die overeenkomt met de `taxonomie_id`. Gebruik voor RTTI, OBIT en Bloom de exacte standaardwaarden. |
+| Instructies | Dit tabblad is informatief en wordt niet geïmporteerd. |
+
+De kolom `vraagtype` is voor het technische type (open of meerkeuze).
+Gebruik `classificatie_vraagtype` als kolom én ID voor de aparte, zichtbare
+classificatie **Vraagtype**. In de oudere versie met twee koppen `vraagtype`
+wordt de tweede kop als classificatie gelezen als de bijbehorende definitie
+**Vraagtype** aanwezig is. Het importoverzicht meldt die omzetting.
+
+Een lege cel laat de vraag ongeclassificeerd. Een volledig lege kolom activeert
+de indeling niet. Bij een bestaande classificatie met dezelfde naam en een
+compatibel type blijven eerdere opties en indelingen behouden. Alleen passende
+keuzeopties uit Excel worden voor de nieuwe toets geselecteerd.
+
+Een import maakt een **Proefwerk** aan met weging 1, zonder datum of gekoppelde
+klassen. Koppel daarna de klassen of pas de toetssoort en weging aan via
+**Toetsen → Bewerken**. Bekijk de geïmporteerde vragen onder **Vragenoverzicht**.
+Bij een validatiefout vermeldt ToetsVizier het tabblad, de rij, de kolom en de
+reden. Bij een mislukte opslag worden alle wijzigingen van die import teruggedraaid.
+
 ### Overige functies
 
 - Een afzonderlijke SQLite-database per vak.

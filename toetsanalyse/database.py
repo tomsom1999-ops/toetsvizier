@@ -9,7 +9,7 @@ from typing import Any, Iterable
 from .paths import BACKUP_DIR
 
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 AUTO_BACKUP_KEEP_COUNT = 30
 AUTO_BACKUP_KEEP_DAYS = 14
 
@@ -206,6 +206,8 @@ CREATE TABLE IF NOT EXISTS matrix_questions (
     maximum_score REAL NOT NULL CHECK (maximum_score >= 0),
     short_description TEXT,
     shared_title TEXT NOT NULL DEFAULT '',
+    exercise_number TEXT,
+    import_order INTEGER,
     expected_time_minutes REAL CHECK (expected_time_minutes IS NULL OR expected_time_minutes >= 0),
     is_multiple_choice INTEGER NOT NULL DEFAULT 0 CHECK (is_multiple_choice IN (0, 1)),
     multiple_choice_answer TEXT,
@@ -538,6 +540,9 @@ class SubjectDatabase:
         add_column("version_questions", "alternatives_json", "alternatives_json TEXT NOT NULL DEFAULT '{}'")
         add_column("matrix_questions", "shared_title", "shared_title TEXT NOT NULL DEFAULT ''")
 
+        add_column("matrix_questions", "exercise_number", "TEXT")
+        add_column("matrix_questions", "import_order", "INTEGER")
+
         test_columns = {
             row["name"] for row in self.connection.execute("PRAGMA table_info(tests)").fetchall()
         }
@@ -767,6 +772,69 @@ class SubjectDatabase:
             "JOIN matrix_questions q ON q.id=v.question_id "
             "JOIN property_definitions p ON p.id=v.property_id WHERE p.is_active=1"
         )
+
+    def insert_test(
+        self, year_id, name, period, test_type, level, grade_year, test_date=None,
+        available_time_minutes=None, weight=1, is_resit=0, original_test_id=None,
+    ) -> int:
+        """Insert a test without committing; the workflow owns the transaction."""
+        cursor = self.connection.execute(
+            "INSERT INTO tests(school_year_id, name, period, test_type, level, grade_year, test_date, "
+            "available_time_minutes, weight, is_resit, original_test_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (year_id, name, period, test_type, level, grade_year, test_date,
+             available_time_minutes, weight, is_resit, original_test_id),
+        )
+        return int(cursor.lastrowid)
+
+    def insert_matrix_question(self, test_id: int, entry: dict[str, object]) -> int:
+        cursor = self.connection.execute(
+            "INSERT INTO matrix_questions(test_id, question_number, subquestion, maximum_score, "
+            "short_description, shared_title, exercise_number, import_order, expected_time_minutes, "
+            "is_multiple_choice, multiple_choice_answer, "
+            "question_bank_id, question_bank_version_id, question_bank_subquestion_id) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                test_id,
+                entry["question_number"],
+                entry["subquestion"],
+                entry["maximum_score"],
+                entry["short_description"],
+                entry.get("shared_title", ""),
+                entry.get("exercise_number"),
+                entry.get("import_order"),
+                entry["expected_time_minutes"],
+                entry["is_multiple_choice"],
+                entry["multiple_choice_answer"],
+                entry.get("question_bank_id"),
+                entry.get("question_bank_version_id"),
+                entry.get("question_bank_subquestion_id"),
+            ),
+        )
+        question_id = int(cursor.lastrowid)
+        self.save_matrix_question_classifications(question_id, entry)
+        return question_id
+
+    def save_matrix_question_classifications(self, question_id: int, entry: dict[str, object]) -> None:
+        self.connection.execute("DELETE FROM question_taxonomy_values WHERE question_id=?", (question_id,))
+        for taxonomy_id, taxonomy_value_id in dict(entry["taxonomy_values"]).items():
+            if taxonomy_value_id is None:
+                continue
+            self.connection.execute(
+                "INSERT INTO question_taxonomy_values(question_id, taxonomy_id, taxonomy_value_id) VALUES(?, ?, ?)",
+                (question_id, taxonomy_id, taxonomy_value_id),
+            )
+        for property_id, value in dict(entry["property_values"]).items():
+            if value:
+                self.connection.execute(
+                    "INSERT INTO question_property_values(question_id, property_id, value) VALUES(?, ?, ?) "
+                    "ON CONFLICT(question_id, property_id) DO UPDATE SET value=excluded.value",
+                    (question_id, property_id, value),
+                )
+            else:
+                self.connection.execute(
+                    "DELETE FROM question_property_values WHERE question_id=? AND property_id=?",
+                    (question_id, property_id),
+                )
 
     def execute(self, query: str, parameters: Iterable[Any] = ()) -> None:
         self.connection.execute(query, tuple(parameters))

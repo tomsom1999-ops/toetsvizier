@@ -7,7 +7,7 @@ from .database import SubjectDatabase
 from .name_sorting import student_sort_key
 
 
-QUESTION_ORDER_SQL = "CAST(question_number AS INTEGER), question_number, COALESCE(subquestion, ''), id"
+QUESTION_ORDER_SQL = "import_order IS NULL, import_order, CAST(question_number AS INTEGER), question_number, COALESCE(subquestion, ''), id"
 
 RESULT_STATUSES = [
     "gemaakt",
@@ -136,7 +136,7 @@ def test_questions(database: SubjectDatabase, test_id: int) -> list[dict]:
         dict(row)
         for row in database.rows(
             "SELECT id, question_number || COALESCE(subquestion, '') AS label, maximum_score, "
-            "short_description, shared_title, expected_time_minutes, "
+            "short_description, shared_title, exercise_number, expected_time_minutes, "
             "is_multiple_choice, multiple_choice_answer, multiple_choice_correction_enabled, "
             "multiple_choice_correction_mode, multiple_choice_extra_answers "
             f"FROM matrix_questions WHERE test_id=? ORDER BY {QUESTION_ORDER_SQL}",

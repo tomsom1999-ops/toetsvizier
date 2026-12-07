@@ -54,7 +54,7 @@ from .question_dialogs import (
 from .report_documents import formatted_report_document
 from .reports import (build_matrix_report_html, build_version_matrix_comparison_html,
                       build_resit_matrix_comparison_html, linked_matrix_tests)
-from .results import normalize_multiple_choice_response, regrade_multiple_choice_question, score_limit_conflicts
+from .results import QUESTION_ORDER_SQL, normalize_multiple_choice_response, regrade_multiple_choice_question, score_limit_conflicts
 from .ui_helpers import (
     compact_action_button,
     configure_table,
@@ -559,9 +559,9 @@ class MatrixPage(Page):
         )
         rows = self.database.rows(
             "SELECT id, question_number, subquestion, question_number || COALESCE(subquestion, '') AS label, "
-            "maximum_score, short_description, shared_title, expected_time_minutes, is_multiple_choice, multiple_choice_answer, "
+            "maximum_score, short_description, shared_title, exercise_number, import_order, expected_time_minutes, is_multiple_choice, multiple_choice_answer, "
             "question_bank_id FROM matrix_questions WHERE test_id=? "
-            "ORDER BY CAST(question_number AS INTEGER), question_number, COALESCE(subquestion, '')",
+            f"ORDER BY {QUESTION_ORDER_SQL}",
             (test_id,),
         ) if test_id else []
         version_labels: dict[int, list[str]] = defaultdict(list)
@@ -585,6 +585,8 @@ class MatrixPage(Page):
         rows = sorted(
             rows,
             key=lambda row: (
+                bool(version_sort_labels) or row["import_order"] is None,
+                0 if version_sort_labels else row["import_order"] or 0,
                 min(
                     (natural_question_key(label) for label in version_sort_labels.get(int(row["id"]), [])),
                     default=natural_question_key(str(row["label"])),
@@ -622,8 +624,11 @@ class MatrixPage(Page):
                 label_text = f"Vraag {row['question_number']}"
             if int(row["id"]) in version_labels:
                 label_text = "\n".join(version_labels[int(row["id"])])
-            if row["shared_title"]:
-                label_text = row["shared_title"] + "\n" + label_text
+            exercise_title = row["shared_title"]
+            if row["exercise_number"]:
+                exercise_title = f"Opgave {row['exercise_number']}" + (f": {exercise_title}" if exercise_title else "")
+            if exercise_title:
+                label_text = exercise_title + "\n" + label_text
             answer_key = "-"
             if row["is_multiple_choice"]:
                 answer_key = str(row["multiple_choice_answer"] or "").strip().upper() or "Ontbreekt"
@@ -710,7 +715,7 @@ class MatrixPage(Page):
             for row in self.database.rows(
                 "SELECT id, question_number, subquestion, maximum_score, short_description "
                 "FROM matrix_questions WHERE test_id=? "
-                "ORDER BY CAST(question_number AS INTEGER), question_number, COALESCE(subquestion, '')",
+                f"ORDER BY {QUESTION_ORDER_SQL}",
                 (test_id,),
             )
         ]
@@ -909,28 +914,7 @@ class MatrixPage(Page):
         }
 
     def insert_question_entry(self, test_id: int, entry: dict[str, object]) -> int:
-        cursor = self.database.connection.execute(
-            "INSERT INTO matrix_questions(test_id, question_number, subquestion, maximum_score, "
-            "short_description, expected_time_minutes, is_multiple_choice, multiple_choice_answer, "
-            "question_bank_id, question_bank_version_id, question_bank_subquestion_id) "
-            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                test_id,
-                entry["question_number"],
-                entry["subquestion"],
-                entry["maximum_score"],
-                entry["short_description"],
-                entry["expected_time_minutes"],
-                entry["is_multiple_choice"],
-                entry["multiple_choice_answer"],
-                entry.get("question_bank_id"),
-                entry.get("question_bank_version_id"),
-                entry.get("question_bank_subquestion_id"),
-            ),
-        )
-        question_id = int(cursor.lastrowid)
-        self.save_question_classifications(question_id, entry)
-        return question_id
+        return self.database.insert_matrix_question(test_id, entry)
 
     def update_question_entry(self, question_id: int, entry: dict[str, object]) -> None:
         self.database.connection.execute(
@@ -955,24 +939,7 @@ class MatrixPage(Page):
         self.save_question_classifications(question_id, entry)
 
     def save_question_classifications(self, question_id: int, entry: dict[str, object]) -> None:
-        self.database.connection.execute("DELETE FROM question_taxonomy_values WHERE question_id=?", (question_id,))
-        for taxonomy_id, taxonomy_value_id in dict(entry["taxonomy_values"]).items():
-            self.database.connection.execute(
-                "INSERT INTO question_taxonomy_values(question_id, taxonomy_id, taxonomy_value_id) VALUES(?, ?, ?)",
-                (question_id, taxonomy_id, taxonomy_value_id),
-            )
-        for property_id, value in dict(entry["property_values"]).items():
-            if value:
-                self.database.connection.execute(
-                    "INSERT INTO question_property_values(question_id, property_id, value) VALUES(?, ?, ?) "
-                    "ON CONFLICT(question_id, property_id) DO UPDATE SET value=excluded.value",
-                    (question_id, property_id, value),
-                )
-            else:
-                self.database.connection.execute(
-                    "DELETE FROM question_property_values WHERE question_id=? AND property_id=?",
-                    (question_id, property_id),
-                )
+        self.database.save_matrix_question_classifications(question_id, entry)
 
     def open_versions(self) -> None:
         from .version_dialog import VersionDialog
@@ -1075,7 +1042,7 @@ class MatrixPage(Page):
             for question in self.database.rows(
                 "SELECT id, question_number, subquestion, maximum_score, short_description, expected_time_minutes, "
                 "is_multiple_choice, multiple_choice_answer, question_bank_id, question_bank_version_id, "
-                "question_bank_subquestion_id "
+                "question_bank_subquestion_id, import_order "
                 "FROM matrix_questions WHERE id=? AND test_id=?",
                 (question_id, self.test.currentData()),
             )
