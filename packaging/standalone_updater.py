@@ -17,7 +17,7 @@ import zipfile
 
 def file_progress(report, stage, done, total):
     if report is not None and (done in (0, total) or done % 25 == 0):
-        report(f'{stage}? {done:,} van {total:,} bestanden'.replace(',', '.'))
+        report(stage, done, total)
 
 
 def inspect_package(package, report=None):
@@ -219,7 +219,7 @@ def wait_for_shutdown(report, pids, windows=()):
     user = ctypes.WinDLL('user32', use_last_error=True)
     user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
-    report('Wachten totdat ToetsVizier is afgesloten. Rond eventuele opslagvragen af.')
+    report('ToetsVizier afsluiten', None, None, 'Rond eventuele opslagvragen af in ToetsVizier.')
     with ExitStack() as stack:
         processes = {}
         for pid in pids:
@@ -250,18 +250,115 @@ def wait_for_shutdown(report, pids, windows=()):
                 time.sleep(0.1)
 
 
-def run_update_task(window, status, task):
+class UpdateWindow:
+    def __init__(self, window):
+        import tkinter as tk
+        from tkinter import ttk
+
+        self.window = window
+        self.choice = tk.StringVar(master=window)
+        self.progress_running = False
+        window.title('ToetsVizier bijwerken')
+        window.configure(background='#f4f7fb')
+        window.minsize(510, 355)
+        window.columnconfigure(0, weight=1)
+        window.rowconfigure(1, weight=1)
+
+        style = ttk.Style(window)
+        style.theme_use('clam')
+        style.configure('Update.TButton', font=('Segoe UI', 10), padding=(16, 8))
+        style.configure('Primary.Update.TButton', foreground='white', background='#1d4ed8',
+                        bordercolor='#1d4ed8', focuscolor='white')
+        style.map('Primary.Update.TButton', background=[('pressed', '#1e3a8a'), ('active', '#1e40af')])
+        style.configure('Update.Horizontal.TProgressbar', background='#2563eb',
+                        troughcolor='#e5edf8', bordercolor='#e5edf8', thickness=8)
+
+        header = tk.Frame(window, background='#10264a', padx=26, pady=17)
+        header.grid(row=0, column=0, sticky='ew')
+        self.title = tk.Label(header, text='ToetsVizier bijwerken', background='#10264a',
+                              foreground='white', font=('Segoe UI', 19, 'bold'), anchor='w')
+        self.title.pack(fill='x')
+
+        body = tk.Frame(window, background='white', padx=20, pady=17,
+                        highlightthickness=1, highlightbackground='#dbe5f1')
+        body.grid(row=1, column=0, sticky='nsew', padx=22, pady=(18, 8))
+        self.heading = tk.Label(body, background='white', foreground='#10264a',
+                                anchor='w', font=('Segoe UI', 13, 'bold'))
+        self.heading.pack(fill='x')
+        self.detail = tk.Label(body, background='white', foreground='#334155',
+                               anchor='w', justify='left', wraplength=415, font=('Segoe UI', 10))
+        self.detail.pack(fill='x', pady=(7, 0))
+        self.progress = ttk.Progressbar(body, style='Update.Horizontal.TProgressbar')
+        self.detail.bind('<Configure>', lambda event: self.detail.configure(wraplength=event.width))
+
+        self.actions = tk.Frame(window, background='#f4f7fb')
+        self.actions.grid(row=2, column=0, sticky='ew', padx=22, pady=(4, 17))
+        self.cancel = ttk.Button(self.actions, style='Update.TButton',
+                                 command=lambda: self.choice.set('cancel'))
+        self.primary = ttk.Button(self.actions, style='Primary.Update.TButton',
+                                  command=lambda: self.choice.set('continue'))
+        self.busy()
+
+    def busy(self):
+        for button in (self.primary, self.cancel):
+            button.pack_forget()
+        self.window.protocol('WM_DELETE_WINDOW', lambda: None)
+
+    def show(self, heading, detail):
+        if self.progress_running:
+            self.progress.stop()
+            self.progress_running = False
+        self.progress.pack_forget()
+        self.heading.configure(text=heading, foreground='#10264a')
+        self.detail.configure(text=detail)
+
+    def show_progress(self, heading, done=None, total=None, detail=''):
+        self.heading.configure(text=heading, foreground='#10264a')
+        if total is not None:
+            if self.progress_running:
+                self.progress.stop()
+                self.progress_running = False
+            self.progress.configure(mode='determinate', maximum=max(total, 1), value=done)
+            self.detail.configure(text=f'{done:,} van {total:,} bestanden'.replace(',', '.'))
+        else:
+            if not self.progress_running:
+                self.progress.configure(mode='indeterminate')
+                self.progress.start(16)
+                self.progress_running = True
+            self.detail.configure(text=detail)
+        if not self.progress.winfo_manager():
+            self.progress.pack(fill='x', pady=(15, 0))
+
+    def ask(self, heading, detail, action, cancel='Annuleren'):
+        self.show(heading, detail)
+        self.choice.set('')
+        self.window.protocol('WM_DELETE_WINDOW', lambda: self.choice.set('cancel'))
+        if action:
+            self.primary.configure(text=action)
+            self.primary.pack(side='right')
+        self.cancel.configure(text=cancel)
+        self.cancel.pack(side='right', padx=(0, 9) if action else (0, 0))
+        (self.primary if action else self.cancel).focus_set()
+        self.window.wait_variable(self.choice)
+        self.busy()
+        return self.choice.get() == 'continue'
+
+
+def run_update_task(window, show_progress, task):
     import tkinter as tk
 
     messages = SimpleQueue()
     finished = tk.BooleanVar(master=window, value=False)
     with ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(task, messages.put)
+        def report(*message):
+            messages.put(message)
+
+        future = executor.submit(task, report)
 
         def poll():
             try:
                 while True:
-                    status.set(messages.get_nowait())
+                    show_progress(*messages.get_nowait())
             except Empty:
                 pass
             if future.done():
@@ -277,7 +374,7 @@ def run_update_task(window, status, task):
 def main():
     import argparse
     import tkinter as tk
-    from tkinter import filedialog, messagebox
+    from tkinter import filedialog
     from datetime import datetime
     parser = argparse.ArgumentParser()
     parser.add_argument('--package', type=Path)
@@ -290,59 +387,65 @@ def main():
         inspect_package(package)
         return
     window = tk.Tk()
-    window.title('ToetsVizier bijwerken')
-    window.geometry('480x150')
-    status = tk.StringVar(value='Update controleren…')
-    tk.Label(window, textvariable=status, wraplength=440, padx=20, pady=25).pack()
-    window.update()
+    view = UpdateWindow(window)
     package = args.package or Path(getattr(sys, '_MEIPASS', Path(__file__).parent)) / 'payload.zip'
     try:
-        manifest = run_update_task(window, status, lambda report: inspect_package(package, report))
+        view.show_progress('Updatepakket openen')
+        manifest = run_update_task(window, view.show_progress, lambda report: inspect_package(package, report))
+        version = manifest['version']
+        view.title.configure(text=f'ToetsVizier {version}')
         root = args.root or find_installation()
         if root is None:
-            selected = filedialog.askdirectory(title='Kies de bestaande ToetsVizier-installatiemap')
+            selected = filedialog.askdirectory(parent=window, title='Kies de bestaande ToetsVizier-installatiemap')
             if not selected:
                 return
             root = Path(selected)
+        icon = root / 'ToetsVizier.ico'
+        if sys.platform == 'win32' and icon.is_file():
+            try:
+                window.iconbitmap(str(icon))
+            except tk.TclError:
+                pass
         if args.wait_pid:
-            run_update_task(window, status, lambda report: wait_for_shutdown(report, (args.wait_pid,)))
+            run_update_task(window, view.show_progress, lambda report: wait_for_shutdown(report, (args.wait_pid,)))
         else:
             windows = installation_windows(root / 'ToetsVizier.exe')
             if windows:
-                if not messagebox.askokcancel(
+                if not view.ask(
+                    'ToetsVizier is nog open',
+                    'Sla je werk op. Openstaande opslagvragen verschijnen in ToetsVizier. '
+                    'De update start na je volgende bevestiging.',
                     'ToetsVizier afsluiten',
-                    'Klik op OK om alle vensters van deze ToetsVizier-installatie normaal te sluiten. '
-                    'Beantwoord eventuele opslagvragen. De update begint pas na je volgende bevestiging.',
-                    parent=window,
                 ):
                     return
-                run_update_task(window, status, lambda report: wait_for_shutdown(report, windows, windows.items()))
-                status.set('ToetsVizier is afgesloten.')
-            if not messagebox.askokcancel(
-                'Update toepassen',
-                f"Update naar {manifest['version']}\n\nInstallatie: {root}\n\n"
-                'Klik op OK om de update te installeren. Je toetsen en resultaten blijven bewaard.',
-                parent=window,
+                run_update_task(
+                    window, view.show_progress,
+                    lambda report: wait_for_shutdown(report, windows, windows.items()),
+                )
+            if not view.ask(
+                'Klaar om te installeren',
+                f'Installatiemap: {root}\n\nJe vakbestanden, resultaten en instellingen blijven bewaard.',
+                'Update installeren',
             ):
                 return
         backup = Path(os.environ.get('LOCALAPPDATA', tempfile.gettempdir())) / 'ToetsVizier' / 'backups' / 'updates' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
 
         def install(report):
             apply_patch(package, root, backup, report)
-            report('Oudere updateback-ups opruimen?')
+            report('Oudere updateback-ups opruimen')
             return cleanup_update_backups(backup)
 
-        cleaned_up = run_update_task(window, status, install)
-        message = f"ToetsVizier {manifest['version']} is bijgewerkt.\nBack-up: {backup}"
+        cleaned_up = run_update_task(window, view.show_progress, install)
+        detail = f'Je kunt weer verder in ToetsVizier.\n\nProgrammaback-up: {backup}'
         if not cleaned_up:
-            message += '\nSommige oudere updateback-ups konden niet worden opgeruimd.'
-        if messagebox.askyesno('Update voltooid', message + '\n\nToetsVizier starten?'):
+            detail += '\nSommige oudere updateback-ups konden niet worden opgeruimd.'
+        if view.ask('Update voltooid', detail, 'ToetsVizier starten', cancel='Sluiten'):
             subprocess.Popen(
                 [str(root / 'ToetsVizier.exe')], cwd=root,
                 env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'},
             )
     except Exception as error:
-        messagebox.showerror('Update niet voltooid', str(error))
+        view.ask('Update niet voltooid', str(error), None, cancel='Sluiten')
     finally:
         window.destroy()
 
