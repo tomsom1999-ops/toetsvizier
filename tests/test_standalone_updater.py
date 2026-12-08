@@ -81,3 +81,39 @@ class StandaloneUpdaterTests(unittest.TestCase):
             self.assertEqual(executable, replace.call_args.args[1])
             self.assertEqual(b'old app', executable.read_bytes())
             self.assertEqual(b'old runtime', runtime.read_bytes())
+
+    def test_cleanup_keeps_current_and_latest_previous_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backups = Path(directory)
+            current = backups / '20261208-123000-000000'
+            previous = backups / '20261208-120000-000000'
+            older = backups / '20261207-120000-000000'
+            legacy = backups / 'voor-updatepakket-20261206-120000'
+            manual = backups / 'handmatig-bewaard'
+            for folder in (current, previous, older, legacy, manual):
+                folder.mkdir()
+            (legacy / 'files').mkdir()
+            (legacy / 'manifest.json').write_text('{}')
+
+            self.assertTrue(updater.cleanup_update_backups(current))
+            self.assertEqual({current, previous, manual}, set(backups.iterdir()))
+
+    def test_cleanup_reports_a_locked_backup_and_continues(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backups = Path(directory)
+            current = backups / '20261208-123000-000000'
+            previous = backups / '20261208-120000-000000'
+            locked = backups / '20261207-120000-000000'
+            older = backups / '20261206-120000-000000'
+            for folder in (current, previous, locked, older):
+                folder.mkdir()
+            original_rmtree = updater.shutil.rmtree
+
+            def remove(folder, *args, **kwargs):
+                if folder == locked:
+                    raise PermissionError(folder)
+                return original_rmtree(folder, *args, **kwargs)
+
+            with patch.object(updater.shutil, 'rmtree', side_effect=remove):
+                self.assertFalse(updater.cleanup_update_backups(current))
+            self.assertEqual({current, previous, locked}, set(backups.iterdir()))

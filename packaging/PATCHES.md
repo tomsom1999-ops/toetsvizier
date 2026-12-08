@@ -28,7 +28,9 @@ worden gesloten. Bestanden worden met SHA-256 gecontroleerd, vóór overschrijve
 gekopieerd naar `%LOCALAPPDATA%/ToetsVizier/backups/updates`, en na kopiëren opnieuw
 gecontroleerd. Bij een schrijffout herstelt hij de vorige bestanden en verwijdert
 hij nieuwe patchbestanden. Bij een herstelfout toont hij de back-uplocatie.
-Gebruikersdata en instellingen worden geweigerd als patchinhoud.
+Na een geslaagde update bewaart de updater de nieuwe en de meest recente
+eerdere programmaback-up. Oudere automatische updateback-ups worden dan
+opgeruimd. Gebruikersdata en instellingen worden geweigerd als patchinhoud.
 
 Dit bouwt geen volledige installer en publiceert niets. Een nieuwe appversie
 vereist nog steeds een programmabuild; alleen broncode vervangen werkt niet bij

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PureWindowsPath
+import re
 import shutil
 import subprocess
 import sys
@@ -108,6 +109,38 @@ def apply_patch(package, root, backup):
     return manifest
 
 
+def cleanup_update_backups(backup: Path) -> bool:
+    # Keep the new backup and the newest other backup, including the legacy layout.
+    directory = backup.parent
+    try:
+        if directory.is_symlink() or directory.is_junction():
+            return False
+        previous = [
+            entry for entry in directory.iterdir()
+            if entry != backup and entry.is_dir()
+            and not entry.is_symlink() and not entry.is_junction()
+            and (
+                re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9]{6}', entry.name)
+                or (
+                    re.fullmatch(r'voor-updatepakket-[0-9]{8}-[0-9]{6}', entry.name)
+                    and (entry / 'manifest.json').is_file()
+                    and (entry / 'files').is_dir()
+                )
+            )
+        ]
+    except OSError:
+        return False
+
+    previous.sort(key=lambda entry: entry.name.removeprefix('voor-updatepakket-'), reverse=True)
+    complete = True
+    for entry in previous[1:]:
+        try:
+            shutil.rmtree(entry)
+        except OSError:
+            complete = False
+    return complete
+
+
 def main():
     import argparse
     import tkinter as tk
@@ -173,7 +206,10 @@ def main():
         window.update()
         backup = Path(os.environ.get('LOCALAPPDATA', tempfile.gettempdir())) / 'ToetsVizier' / 'backups' / 'updates' / datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         apply_patch(package, root, backup)
-        if messagebox.askyesno('Update voltooid', f"ToetsVizier {manifest['version']} is bijgewerkt.\nBack-up: {backup}\n\nToetsVizier starten?"):
+        message = f"ToetsVizier {manifest['version']} is bijgewerkt.\nBack-up: {backup}"
+        if not cleanup_update_backups(backup):
+            message += '\nSommige oudere updateback-ups konden niet worden opgeruimd.'
+        if messagebox.askyesno('Update voltooid', message + '\n\nToetsVizier starten?'):
             subprocess.Popen(
                 [str(root / 'ToetsVizier.exe')], cwd=root,
                 env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'},
