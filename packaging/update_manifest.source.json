@@ -1,11 +1,22 @@
 {
-  "release_notes": "ToetsVizier 1.2.3 herstelt de Windows-updater en bevat de Excel-import voor nieuwe toetsen.",
+  "release_notes": "ToetsVizier 1.2.4 herstelt de Excel-import in bestaande vakbestanden en vernieuwt het Windows-updatevenster.",
   "download_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v{version}",
   "installer_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v{version}/ToetsVizier-update-{version}.exe",
   "update_type": "installer",
   "versions": [
     {
       "version": "{version}",
+      "type": "patch",
+      "title": "Werkende Excel-import en vernieuwd updatevenster",
+      "changes": [
+        "Importeer een toets uit Excel in bestaande vakbestanden. Het databaseschema wordt bij openen hersteld.",
+        "Het Windows-updatevenster toont de voortgang van de controle, back-up en installatie.",
+        "Sluit ToetsVizier via een aparte knop voordat je de installatie bevestigt.",
+        "Na een geslaagde update bewaart ToetsVizier twee programmaback-ups."
+      ]
+    },
+    {
+      "version": "1.2.3",
       "type": "patch",
       "title": "Herstelde Windows-update en Excel-import",
       "changes": [
@@ -26,5 +37,5 @@
       ]
     }
   ],
-  "installer_sha256": "47149562F46429B786B1A092C1BB40E3E8734D2DCDB341513443B72795F77EBB"
+  "installer_sha256": "8E2E445BB5C40F656E675CF425C30330F982B2326A53DD18DE49E9BC8C2A3CB4"
 }
