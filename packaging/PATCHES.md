@@ -23,8 +23,10 @@ afwijkende of oudere installatie voordat hij bestanden vervangt.
 Laat `--baseline-dir` weg om alle programmabestanden mee te nemen.
 
 De updater zoekt de bestaande installatie via het register en de standaardmap.
-Bij een andere locatie kan de gebruiker de map kiezen. ToetsVizier moet vooraf
-worden gesloten. Bestanden worden met SHA-256 gecontroleerd, vóór overschrijven
+Bij een andere locatie kan de gebruiker de map kiezen. Het zelfstandige
+updateprogramma kan de gekozen installatie normaal sluiten, met eventuele
+opslagvragen. De gebruiker bevestigt het installeren daarna apart.
+Het venster toont de voortgang van de controle, back-up en installatie. Bestanden worden met SHA-256 gecontroleerd, vóór overschrijven
 gekopieerd naar `%LOCALAPPDATA%/ToetsVizier/backups/updates`, en na kopiëren opnieuw
 gecontroleerd. Bij een schrijffout herstelt hij de vorige bestanden en verwijdert
 hij nieuwe patchbestanden. Bij een herstelfout toont hij de back-uplocatie.
