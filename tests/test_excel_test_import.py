@@ -110,6 +110,28 @@ class ExcelTestImportTests(unittest.TestCase):
         self.assertEqual(self.db.scalar("SELECT COUNT(*) FROM question_taxonomy_values WHERE question_id=?",
                                         (questions[0]["id"],)), 0)
 
+    def test_import_migrates_a_version_eight_vakbestand(self):
+        path = self.db.path
+        with self.db.connection:
+            self.db.connection.execute('ALTER TABLE matrix_questions DROP COLUMN exercise_number')
+            self.db.connection.execute('ALTER TABLE matrix_questions DROP COLUMN import_order')
+            self.db.connection.execute('ALTER TABLE matrix_questions ADD COLUMN TEXT')
+            self.db.connection.execute('ALTER TABLE matrix_questions ADD COLUMN INTEGER')
+            self.db.set_meta('schema_version', '8')
+            old_test = self.db.insert_test(self.year, 'Bestaande toets', 'Periode 4', 'Proefwerk', 'vwo', '4')
+        with patch('toetsanalyse.database.BACKUP_DIR', path.parent / 'backups'):
+            reopened = SubjectDatabase.open(path)
+        self.addCleanup(reopened.close)
+        backup, = (path.parent / 'backups').glob('*-voor-update-v8-naar-v9-*.db')
+        self.assertTrue(backup.is_file())
+
+        ident = save_excel_test(reopened, self.year, self.plan())
+
+        questions = saved_questions(reopened, ident)
+        self.assertEqual([q['label'] for q in questions], ['2', '1'])
+        self.assertEqual([q['exercise_number'] for q in questions], ['1', '2'])
+        self.assertEqual(reopened.scalar('SELECT name FROM tests WHERE id=?', (old_test,)), 'Bestaande toets')
+
     def test_attachment(self):
         attachment = os.environ.get("TOETSVIZIER_IMPORT_FIXTURE")
         if not attachment:

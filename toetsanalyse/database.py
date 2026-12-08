@@ -9,7 +9,7 @@ from typing import Any, Iterable
 from .paths import BACKUP_DIR
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 AUTO_BACKUP_KEEP_COUNT = 30
 AUTO_BACKUP_KEEP_DAYS = 14
 
@@ -540,8 +540,8 @@ class SubjectDatabase:
         add_column("version_questions", "alternatives_json", "alternatives_json TEXT NOT NULL DEFAULT '{}'")
         add_column("matrix_questions", "shared_title", "shared_title TEXT NOT NULL DEFAULT ''")
 
-        add_column("matrix_questions", "exercise_number", "TEXT")
-        add_column("matrix_questions", "import_order", "INTEGER")
+        add_column("matrix_questions", "exercise_number", "exercise_number TEXT")
+        add_column("matrix_questions", "import_order", "import_order INTEGER")
 
         test_columns = {
             row["name"] for row in self.connection.execute("PRAGMA table_info(tests)").fetchall()
