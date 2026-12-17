@@ -1,11 +1,20 @@
 {
-  "release_notes": "ToetsVizier 1.2.4 herstelt de Excel-import in bestaande vakbestanden en vernieuwt het Windows-updatevenster.",
+  "release_notes": "ToetsVizier 1.2.5 toont bij Normeren het gemiddelde cijfer per groep of klas.",
   "download_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v{version}",
   "installer_url_template": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v{version}/ToetsVizier-update-{version}.exe",
   "update_type": "installer",
   "versions": [
     {
       "version": "{version}",
+      "type": "patch",
+      "title": "Groepsgemiddelden bij normeren",
+      "changes": [
+        "Bekijk het gemiddelde cijfer en het aantal deelnemers per gekoppelde groep of klas.",
+        "De gemiddelden veranderen direct mee wanneer je de gezamenlijke normering aanpast."
+      ]
+    },
+    {
+      "version": "1.2.4",
       "type": "patch",
       "title": "Werkende Excel-import en vernieuwd updatevenster",
       "changes": [
@@ -37,5 +46,5 @@
       ]
     }
   ],
-  "installer_sha256": "8E2E445BB5C40F656E675CF425C30330F982B2326A53DD18DE49E9BC8C2A3CB4"
+  "installer_sha256": "6D58B4E966EA791B3B7CE9F20C8848D177F6F3062E108A30F99E927DE4A60692"
 }
