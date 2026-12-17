@@ -89,6 +89,7 @@ class AnalysisBridge(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return json.dumps({"ok": False, "cancelled": True})
         options = dialog.selected_options()
+        anonymous = bool(options["anonymous"])
         if for_all:
             selected_participants = participants
         else:
@@ -114,7 +115,16 @@ class AnalysisBridge(QObject):
             if not directory:
                 return json.dumps({"ok": False, "cancelled": True})
             used_names: set[str] = set()
+            anonymous_index = 1
             for participant in selected_participants:
+                if anonymous:
+                    path = Path(directory) / f"anoniem_leerlingrapport_{anonymous_index:03d}.pdf"
+                    while path.exists():
+                        anonymous_index += 1
+                        path = Path(directory) / f"anoniem_leerlingrapport_{anonymous_index:03d}.pdf"
+                    targets.append((participant, path))
+                    anonymous_index += 1
+                    continue
                 filename = f"{slug(str(participant['name']))}_{slug(test_name)}_leerlingrapport.pdf"
                 if filename in used_names:
                     filename = (
@@ -126,7 +136,8 @@ class AnalysisBridge(QObject):
         else:
             participant = selected_participants[0]
             suggested = PDF_EXPORT_DIR / (
-                f"{slug(str(participant['name']))}_{slug(test_name)}_leerlingrapport.pdf"
+                "anoniem_leerlingrapport.pdf" if anonymous
+                else f"{slug(str(participant['name']))}_{slug(test_name)}_leerlingrapport.pdf"
             )
             file_name, _ = QFileDialog.getSaveFileName(
                 self.page,

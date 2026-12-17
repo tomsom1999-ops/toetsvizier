@@ -296,6 +296,7 @@ def build_student_report_html(
     settings = default_report_options(data)
     if options:
         settings.update(options)
+    anonymous = bool(settings.get("anonymous"))
     theme_key = str(settings.get("report_theme", "student"))
     themes = {
         "student": {
@@ -331,11 +332,14 @@ def build_student_report_html(
         for value in (test.get("school_year"), test.get("level"), test.get("grade_year"), test.get("period"))
         if value
     )
+    heading = "Anoniem leerlingrapport" if anonymous else f'{theme["title"]} - {test.get("name", "Toets")}'
+    context_line = "" if anonymous else f'<div class="subtitle">{context}</div>'
+    student_name = "" if anonymous else f'<div class="student-name">{_escape(student.get("name", "Leerling"))}</div>'
     status = "Voldoende" if student.get("sufficient") else "Onvoldoende"
     show_grades = bool(data.get("normalization_finalized"))
     feedback_section = ""
     feedback_text = str(settings.get("feedback_text", "")).strip()
-    if settings.get("include_feedback") and feedback_text:
+    if not anonymous and settings.get("include_feedback") and feedback_text:
         feedback_section = (
             '<section class="report-section feedback scalable-card"><h2>Feedback van de docent</h2>'
             '<p class="guide">Persoonlijke feedback bij deze toets.</p>'
@@ -365,9 +369,9 @@ def build_student_report_html(
         additional_sections += _strengths_html(student, chosen_dimensions or dimensions)
     if settings.get("include_question_analysis"):
         additional_sections += _question_analysis_html(student)
-    if settings.get("include_heatmap"):
+    if not anonymous and settings.get("include_heatmap"):
         additional_sections += _heatmap_html(data, student, str(settings.get("heatmap_key", "overall")), dimensions)
-    if settings.get("include_second_heatmap"):
+    if not anonymous and settings.get("include_second_heatmap"):
         additional_sections += _heatmap_html(
             data,
             student,
@@ -438,10 +442,10 @@ td, th {{ padding:8px 10px; border-bottom:1px solid #edf1f7; }}
 </head>
 <body class="{_escape(theme["class"])}"><div class="page">
 <header class="hero">
-  <h1>{_escape(theme["title"])} - {_escape(test.get("name", "Toets"))}</h1>
-  <div class="subtitle">{context}</div>
+  <h1>{_escape(heading)}</h1>
+  {context_line}
   <div class="theme-badge">{_escape(theme["badge"])}</div>
-  <div class="student-name">{_escape(student.get("name", "Leerling"))}</div>
+  {student_name}
 </header>
 {theme_note}
 <section class="report-section">

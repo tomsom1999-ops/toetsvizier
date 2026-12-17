@@ -66,6 +66,21 @@ class StudentReportTests(unittest.TestCase):
             ],
         }
 
+    def test_anonymous_report_omits_identity_context_feedback_and_position_maps(self) -> None:
+        self.student.update(student_number="LEERLINGNUMMER-123", groups=["KLAS-123"])
+        self.data["test"]["name"] = "IDENTIFICERENDE-TOETSNAAM"
+        report = build_student_report_html(self.data, self.student, {
+            "anonymous": True, "include_feedback": True, "feedback_text": "PERSOONLIJKE-OPMERKING",
+            "include_heatmap": True, "include_second_heatmap": True,
+        })
+
+        for value in (self.student["name"], "Andere Leerling", "LEERLINGNUMMER-123", "KLAS-123",
+                      "IDENTIFICERENDE-TOETSNAAM", "2025-2026", "PERSOONLIJKE-OPMERKING",
+                      "Geanonimiseerde positiekaart"):
+            self.assertNotIn(value, report)
+        for value in ("Anoniem leerlingrapport", "16,0 / 20,0", "Vraaganalyse", "Mechanica"):
+            self.assertIn(value, report)
+
     def test_dimensions_collapse_duplicate_rtti_taxonomy_and_clean_labels(self) -> None:
         dimensions = report_dimensions(self.data)
 

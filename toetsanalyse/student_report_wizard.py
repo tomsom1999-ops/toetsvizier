@@ -84,6 +84,12 @@ class StudentReportWizardDialog(QDialog):
         self.report_theme.addItem("Sectierapport", "section")
         theme_row.addWidget(self.report_theme, 1)
         fixed_layout.addLayout(theme_row)
+        self.anonymous = QCheckBox("Anonieme PDF om te delen")
+        self.anonymous.setToolTip(
+            "Behoudt scores en analyse. Laat leerlingnaam, toetsnaam, toetscontext, "
+            "positiekaarten en persoonlijke feedback weg."
+        )
+        fixed_layout.addWidget(self.anonymous)
         layout.addWidget(fixed)
 
         scroll = QScrollArea()
@@ -138,10 +144,11 @@ class StudentReportWizardDialog(QDialog):
         second_heatmap_row.addWidget(self.second_heatmap_dimension, 1)
         options_layout.addLayout(second_heatmap_row)
         def update_heatmap_controls() -> None:
-            include_heatmap = self.heatmap.isChecked()
+            include_heatmap = self.heatmap.isChecked() and not self.anonymous.isChecked()
+            self.heatmap.setEnabled(not self.anonymous.isChecked())
             self.heatmap_dimension.setEnabled(include_heatmap)
             self.second_heatmap.setEnabled(include_heatmap)
-            if not include_heatmap:
+            if not self.heatmap.isChecked():
                 self.second_heatmap.setChecked(False)
             self.second_heatmap_dimension.setEnabled(
                 include_heatmap and self.second_heatmap.isChecked()
@@ -170,6 +177,13 @@ class StudentReportWizardDialog(QDialog):
         else:
             self.feedback = None
             self.feedback_text = None
+        def update_privacy_controls() -> None:
+            update_heatmap_controls()
+            if self.feedback is not None and self.feedback_text is not None:
+                self.feedback.setEnabled(not self.anonymous.isChecked())
+                self.feedback_text.setVisible(self.feedback.isChecked() and not self.anonymous.isChecked())
+
+        self.anonymous.toggled.connect(lambda _checked: update_privacy_controls())
         options_layout.addStretch()
         scroll.setWidget(content)
         layout.addWidget(scroll, 1)
@@ -191,6 +205,7 @@ class StudentReportWizardDialog(QDialog):
 
     def selected_options(self) -> dict[str, object]:
         defaults = {
+            "anonymous": self.anonymous.isChecked(),
             "profile_keys": [
                 key for key, check in self.profile_checks.items() if check.isChecked()
             ],
