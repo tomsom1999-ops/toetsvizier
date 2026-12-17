@@ -1,9 +1,18 @@
 {
-  "latest_version": "1.2.5",
-  "download_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.5",
-  "installer_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.5/ToetsVizier-update-1.2.5.exe",
-  "release_notes": "ToetsVizier 1.2.5 toont bij Normeren het gemiddelde cijfer per groep of klas.",
+  "latest_version": "1.2.6",
+  "download_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.6",
+  "installer_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.6/ToetsVizier-update-1.2.6.exe",
+  "release_notes": "ToetsVizier 1.2.6 voegt een anonieme PDF-optie toe aan het leerlingrapport.",
   "versions": [
+    {
+      "version": "1.2.6",
+      "type": "patch",
+      "title": "Anonieme PDF van het leerlingrapport",
+      "changes": [
+        "Deel een leerlinganalyse met scores en grafieken via een PDF met een neutrale bestandsnaam.",
+        "De PDF laat leerlingidentiteit, toetscontext, persoonlijke feedback en positiekaarten weg."
+      ]
+    },
     {
       "version": "1.2.5",
       "type": "patch",
@@ -47,5 +56,5 @@
     }
   ],
   "update_type": "installer",
-  "installer_sha256": "6D58B4E966EA791B3B7CE9F20C8848D177F6F3062E108A30F99E927DE4A60692"
+  "installer_sha256": "880594085E56F3B415EC000C5A85AC6C6B0719E104D4B8997C4B53117774D748"
 }
