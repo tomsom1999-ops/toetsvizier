@@ -204,6 +204,22 @@ class NormingTests(unittest.TestCase):
 
         self.assertEqual(2.5, load_normalization(self.database, self.test_id)["n_term"])
 
+    def test_dashboard_reports_only_groups_linked_to_the_test(self) -> None:
+        year_id = self.database.scalar("SELECT school_year_id FROM tests WHERE id=?", (self.test_id,))
+        for name in ("4A", "4B", "Niet gekoppeld"):
+            self.database.execute("INSERT INTO classes(school_year_id, name) VALUES(?, ?)", (year_id, name))
+            class_id = self.database.scalar("SELECT id FROM classes WHERE name=?", (name,))
+            self.database.execute(
+                "INSERT INTO enrollments(student_id, class_id, school_year_id) VALUES(?, ?, ?)",
+                (self.student_id, class_id, year_id),
+            )
+            if name != "Niet gekoppeld":
+                self.database.execute("INSERT INTO test_classes(test_id, class_id) VALUES(?, ?)", (self.test_id, class_id))
+
+        data = dashboard_data(self.database, self.test_id)
+        self.assertEqual(len(data["participants"]), 1)
+        self.assertEqual(data["participants"][0]["groups"], ["4A", "4B"])
+
     def test_dashboard_contains_scored_participants_and_modern_charts(self) -> None:
         data = dashboard_data(self.database, self.test_id)
         html = build_norming_dashboard_html(data, default_settings(10), "plotly.js")

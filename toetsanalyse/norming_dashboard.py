@@ -285,6 +285,15 @@ td.number {{ font-variant-numeric:tabular-nums; }}
           </section>
         </aside>
       </div>
+      <section class="card" id="groupAverages" hidden>
+        <h2 class="section-title">Gemiddeld cijfer per groep of klas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Groep of klas</th><th scope="col">Aantal deelnemers</th><th scope="col">Gemiddeld cijfer</th></tr></thead>
+            <tbody id="groupAverageRows"></tbody>
+          </table>
+        </div>
+      </section>
       <section class="card table-card">
         <div class="table-bar">
           <h2 id="tableTitle">6. Overzicht deelnemers</h2>
@@ -600,6 +609,24 @@ function renderSummary(rows) {{
   ];
   document.getElementById("summaryRows").innerHTML = entries.map(entry=>`<div class="summary-row"><span>${{entry[0]}}</span><strong>${{entry[1]}}</strong></div>`).join("");
 }}
+function renderGroupAverages(rows) {{
+  const gradesByGroup = new Map();
+  for (const row of rows) {{
+    for (const group of row.groups || []) {{
+      if (!gradesByGroup.has(group)) gradesByGroup.set(group, []);
+      gradesByGroup.get(group).push(row.grade);
+    }}
+  }}
+  const body = document.getElementById("groupAverageRows");
+  body.replaceChildren();
+  for (const [group, grades] of [...gradesByGroup].sort(([left], [right]) => left.localeCompare(right, "nl", {{numeric:true}}))) {{
+    const row = body.insertRow();
+    for (const value of [group, grades.length, displayGrade(mean(grades))]) {{
+      row.insertCell().textContent = value;
+    }}
+  }}
+  document.getElementById("groupAverages").hidden = !gradesByGroup.size;
+}}
 function sortedRows(rows) {{
   const order = document.getElementById("participantSort").value;
   const sorted = [...rows];
@@ -621,7 +648,7 @@ function renderTable(rows) {{
 function renderAll() {{
   const rows = calculated(); const pass = passScore();
   document.getElementById("passCardValue").textContent = pass === null || !maximum ? "-" : format(pass, pass % 1 ? 1 : 0) + " punten (" + Math.round(pass/maximum*100) + "%)";
-  renderKpis(rows); renderSummary(rows); renderTable(rows); renderPlots(rows);
+  renderKpis(rows); renderSummary(rows); renderGroupAverages(rows); renderTable(rows); renderPlots(rows);
 }}
 document.getElementById("pageTitle").textContent = "Normeren - " + data.test.name;
 document.getElementById("context").textContent = [data.test.school_year, data.test.level, data.test.grade_year, data.test.period].filter(Boolean).join("  |  ")

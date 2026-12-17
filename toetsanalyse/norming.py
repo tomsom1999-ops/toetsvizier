@@ -308,7 +308,7 @@ def dashboard_data(database: SubjectDatabase, test_id: int) -> dict[str, object]
     participant_rows = [
         dict(row)
         for row in database.rows(
-            "SELECT s.display_name, COALESCE(s.first_name, '') AS first_name, "
+            "SELECT a.student_id, s.display_name, COALESCE(s.first_name, '') AS first_name, "
             "COALESCE(s.last_name, '') AS last_name, a.total_score FROM test_attempts a "
             "JOIN students s ON s.id=a.student_id "
             "WHERE a.test_id=? AND a.status='gemaakt' AND a.total_score IS NOT NULL "
@@ -318,10 +318,23 @@ def dashboard_data(database: SubjectDatabase, test_id: int) -> dict[str, object]
         )
     ]
     participant_rows.sort(key=lambda row: student_sort_key(row["display_name"], row["first_name"], row["last_name"]))
+    # Version projections keep the attempts of that version and strip test-class links.
+    class_source = getattr(database, "version_source", database)
+    groups_by_student: dict[int, list[str]] = {}
+    for row in class_source.rows(
+        "SELECT e.student_id, c.name FROM tests t "
+        "JOIN test_classes tc ON tc.test_id=t.id "
+        "JOIN classes c ON c.id=tc.class_id AND c.school_year_id=t.school_year_id "
+        "JOIN enrollments e ON e.class_id=c.id AND e.school_year_id=t.school_year_id "
+        "WHERE t.id=? ORDER BY c.name COLLATE NOCASE",
+        (test_id,),
+    ):
+        groups_by_student.setdefault(row["student_id"], []).append(row["name"])
     participants = [
         {
             "name": row["display_name"],
             "score": float(row["total_score"]),
+            "groups": groups_by_student.get(row["student_id"], []),
         }
         for row in participant_rows
     ]
