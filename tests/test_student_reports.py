@@ -125,6 +125,20 @@ class StudentReportTests(unittest.TestCase):
         self.assertNotIn("Geanonimiseerde positiekaart", report)
         self.assertNotIn("RTTI beschrijft", report)
 
+    def test_position_map_paginates_large_groups_and_keeps_absolute_rank(self) -> None:
+        participants = [
+            {"student_id": rank, "name": f"Testleerling {rank}", "score_percentage": 47 - rank}
+            for rank in range(1, 48)
+        ]
+        data = dict(self.data, participants=participants)
+        report = build_student_report_html(data, participants[-1], {"heatmap_key": "overall"})
+
+        self.assertIn("Posities 1 t/m 24 van 47", report)
+        self.assertIn("Posities 25 t/m 47 van 47", report)
+        self.assertEqual(report.count('class="heat-legend"'), 2)
+        self.assertIn('<th class="position">47</th><td class="heat-cell own"', report)
+        self.assertIn(".heat-cell.own::after", report)
+
     def test_second_heatmap_is_optional_and_can_be_added(self) -> None:
         defaults = default_report_options(self.data)
         first_only = build_student_report_html(self.data, self.student, defaults)

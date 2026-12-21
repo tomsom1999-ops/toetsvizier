@@ -197,7 +197,7 @@ def _heatmap_html(
                 ),
             )
         )
-    headers = "".join(f"<th>{_escape(label)}</th>" for label, _ in columns)
+    headers = "".join(f'<th scope="col">{_escape(label)}</th>' for label, _ in columns)
     rows: list[str] = []
     for position in range(len(participants)):
         cells = []
@@ -212,15 +212,25 @@ def _heatmap_html(
                 f'<span>{_escape(text)}</span></td>'
             )
         rows.append(f'<tr><th class="position">{position + 1}</th>{"".join(cells)}</tr>')
-    return (
-        f'<section class="report-section heat-section scalable-card"><h2>Geanonimiseerde positiekaart - {_escape(title)}</h2>'
-        "<p class=\"guide\">Elke kolom is apart gerangschikt. Een lager positienummer betekent dat "
-        "een groter percentage van de beschikbare punten is behaald. Alleen de eigen naam is zichtbaar.</p>"
-        '<div class="heatmap-fit"><table class="heatmap"><thead><tr><th class="position">Positie</th>'
-        f"{headers}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
-        '<div class="heat-legend"><span>Lagere score</span><i></i><i></i><i></i><i></i><span>Hogere score</span></div></div>'
-        "</section>"
-    )
+    rows_per_page = 24
+    pages = []
+    for start in range(0, max(1, len(rows)), rows_per_page):
+        page_rows = rows[start:start + rows_per_page]
+        position_range = (
+            f'<p class="heat-range">Posities {start + 1} t/m {start + len(page_rows)} van {len(rows)}</p>'
+            if len(rows) > rows_per_page else ""
+        )
+        pages.append(
+            f'<section class="report-section heat-section"><h2>Geanonimiseerde positiekaart - {_escape(title)}</h2>'
+            '<p class="guide">Elke kolom is apart gerangschikt. Een lager positienummer betekent dat '
+            'een groter percentage van de beschikbare punten is behaald. Alleen de eigen naam is zichtbaar.</p>'
+            f'{position_range}'
+            '<div class="heat-legend"><span>Lagere score</span><i></i><i></i><i></i><i></i><span>Hogere score</span>'
+            '<span class="heat-own-legend">Eigen positie</span></div>'
+            '<div class="heatmap-fit"><table class="heatmap"><thead><tr><th class="position" scope="col">Positie</th>'
+            f"{headers}</tr></thead><tbody>{''.join(page_rows)}</tbody></table></div></section>"
+        )
+    return "".join(pages)
 
 
 def _question_analysis_html(student: dict[str, object]) -> str:
@@ -431,9 +441,14 @@ td, th {{ padding:8px 10px; border-bottom:1px solid #edf1f7; }}
 .heatmap {{ table-layout:fixed; }}
 .heatmap .position {{ width:58px; text-align:center; }}
 .heat-cell {{ height:27px; text-align:center; color:#17243c; font-weight:600; padding:3px; }}
-.heat-cell.own {{ border:3px solid #f04491; color:#17243c; }}
+.heat-range {{ color:#34435e; font-weight:650; margin:0 0 8px; }}
+.heat-cell.own {{ position:relative; font-weight:750; }}
+.heat-cell.own::after {{ content:""; position:absolute; inset:2px; border:2px solid #962357; border-radius:3px; pointer-events:none; }}
+.heat-cell.own span {{ padding:2px 4px; white-space:normal; overflow-wrap:anywhere; }}
 .heat-cell span {{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
-.heat-legend {{ display:flex; align-items:center; justify-content:flex-end; gap:5px; color:#66748e; margin-top:9px; }}
+.heat-legend {{ display:flex; align-items:center; justify-content:flex-end; gap:5px; color:#66748e; margin:0 0 9px; }}
+.heat-own-legend {{ margin-left:12px; color:#17243c; font-weight:650; }}
+.heat-own-legend::before {{ content:""; display:inline-block; width:12px; height:8px; margin-right:5px; border:2px solid #962357; border-radius:2px; vertical-align:middle; }}
 .heat-legend i {{ width:22px; height:9px; border-radius:3px; background:#e7f2e8; }}
 .heat-legend i:nth-of-type(2) {{ background:#b5d9b9; }}
 .heat-legend i:nth-of-type(3) {{ background:#70b877; }}
@@ -463,7 +478,7 @@ td, th {{ padding:8px 10px; border-bottom:1px solid #edf1f7; }}
 </div><script>
 function fitReportCards() {{
   const usableHeight = (297 - 28) * (96 / 25.4) - 28;
-  document.querySelectorAll(".report-section, .hero").forEach(card => {{
+  document.querySelectorAll(".report-section:not(.heat-section), .hero").forEach(card => {{
     card.style.zoom = "1";
     const height = card.getBoundingClientRect().height;
     if (height > usableHeight) {{
