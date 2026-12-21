@@ -1,9 +1,18 @@
 {
-  "latest_version": "1.2.6",
-  "download_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.6",
-  "installer_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.6/ToetsVizier-update-1.2.6.exe",
-  "release_notes": "ToetsVizier 1.2.6 voegt een anonieme PDF-optie toe aan het leerlingrapport.",
+  "latest_version": "1.2.7",
+  "download_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/tag/v1.2.7",
+  "installer_url": "https://github.com/tomsom1999-ops/toetsvizier/releases/download/v1.2.7/ToetsVizier-update-1.2.7.exe",
+  "release_notes": "ToetsVizier 1.2.7 maakt positiekaarten voor grote groepen leesbaarder en verbetert de markering van de gekozen leerling.",
   "versions": [
+    {
+      "version": "1.2.7",
+      "type": "patch",
+      "title": "Leesbare positiekaarten voor grote groepen",
+      "changes": [
+        "Bij grote groepen heeft elke vervolgpagina kolomkoppen, een legenda en doorlopende positienummers.",
+        "De gekozen leerling is herkenbaar aan een rand aan alle vier de kanten van het eigen vakje."
+      ]
+    },
     {
       "version": "1.2.6",
       "type": "patch",
@@ -56,5 +65,5 @@
     }
   ],
   "update_type": "installer",
-  "installer_sha256": "880594085E56F3B415EC000C5A85AC6C6B0719E104D4B8997C4B53117774D748"
+  "installer_sha256": "DF76001802DF4D05BFAA24B3587EC4FAB341670CBB43D1883FCFC1EE942ED738"
 }
